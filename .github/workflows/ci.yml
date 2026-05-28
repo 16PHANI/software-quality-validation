@@ -1,0 +1,103 @@
+name: QA Test Suite — CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api-tests:
+    name: API & Contract Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache pip dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('requirements*.txt') }}
+          restore-keys: ${{ runner.os }}-pip-
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-test.txt
+
+      - name: Run functional tests
+        run: |
+          pytest tests/test_functional.py -v --tb=short \
+            --junitxml=reports/junit_functional.xml
+
+      - name: Run regression tests
+        run: |
+          pytest tests/test_regression.py -v --tb=short \
+            --junitxml=reports/junit_regression.xml
+
+      - name: Run non-functional tests
+        run: |
+          pytest tests/test_nonfunctional.py -v --tb=short \
+            --junitxml=reports/junit_nonfunctional.xml
+
+      - name: Run contract tests
+        run: |
+          pytest tests/test_contract.py -v --tb=short \
+            --junitxml=reports/junit_contract.xml
+
+      - name: Run full suite with coverage report
+        run: |
+          pytest tests/test_functional.py tests/test_regression.py \
+                 tests/test_nonfunctional.py tests/test_contract.py \
+                 --cov=app --cov-report=html:reports/coverage \
+                 --cov-report=term-missing -v
+
+      - name: Upload test reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports-${{ github.run_number }}
+          path: reports/
+
+  ui-tests:
+    name: Selenium UI Tests
+    runs-on: ubuntu-latest
+    needs: api-tests
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-test.txt
+
+      - name: Run Selenium UI tests
+        run: |
+          pytest tests/test_ui_selenium.py -v --tb=short \
+            --junitxml=reports/junit_ui.xml
+
+      - name: Upload UI test reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-test-reports-${{ github.run_number }}
+          path: reports/

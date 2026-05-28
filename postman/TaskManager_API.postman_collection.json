@@ -1,0 +1,270 @@
+{
+  "info": {
+    "name": "Task Manager API",
+    "_postman_id": "sqv-task-manager-v1",
+    "description": "Complete REST API test collection — Software Quality Validation project.\nCovers all endpoints: Create, Read, Update, Delete, Health, Summary.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000", "type": "string" },
+    { "key": "task_id",  "value": "",                     "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/health"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.test('Status is healthy', () => {",
+                "  const data = pm.response.json();",
+                "  pm.expect(data.status).to.eql('healthy');",
+                "});"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Dashboard HTML",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.test('Content-Type is HTML', () => {",
+                "  pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                "});"
+              ]
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "Tasks — CRUD",
+      "item": [
+        {
+          "name": "Create Task",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/tasks",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Write test documentation\",\n  \"description\": \"Cover all test cases and defect logs\",\n  \"priority\": \"high\",\n  \"status\": \"pending\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                "pm.test('Response has id', () => {",
+                "  const data = pm.response.json();",
+                "  pm.expect(data).to.have.property('id');",
+                "  pm.collectionVariables.set('task_id', data.id);",
+                "});",
+                "pm.test('Priority is high', () => pm.expect(pm.response.json().priority).to.eql('high'));",
+                "pm.test('Content-Type is JSON', () => {",
+                "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                "});"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Get Task by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tasks/{{task_id}}"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.test('ID matches', () => {",
+                "  const data = pm.response.json();",
+                "  pm.expect(data.id.toString()).to.eql(pm.collectionVariables.get('task_id').toString());",
+                "});"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "List All Tasks",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/tasks?limit=100",
+              "query": [{ "key": "limit", "value": "100" }]
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.test('Response is array', () => {",
+                "  pm.expect(pm.response.json()).to.be.an('array');",
+                "});"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "List Tasks — Filter by Priority HIGH",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/tasks?priority=high",
+              "query": [{ "key": "priority", "value": "high" }]
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.test('All tasks are high priority', () => {",
+                "  pm.response.json().forEach(t => pm.expect(t.priority).to.eql('high'));",
+                "});"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Update Task",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/tasks/{{task_id}}",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"in_progress\",\n  \"title\": \"Write test documentation (updated)\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.test('Status updated', () => pm.expect(pm.response.json().status).to.eql('in_progress'));"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Delete Task",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/tasks/{{task_id}}"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 204 No Content', () => pm.response.to.have.status(204));"
+              ]
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "Error Handling",
+      "item": [
+        {
+          "name": "Get Non-existent Task → 404",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tasks/99999"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                "pm.test('Detail message present', () => {",
+                "  pm.expect(pm.response.json()).to.have.property('detail');",
+                "});"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Create Without Title → 422",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/tasks",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"description\": \"Missing title\"}" }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                "pm.test('Validation detail present', () => {",
+                "  pm.expect(pm.response.json()).to.have.property('detail');",
+                "});"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Create Invalid Priority → 422",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/tasks",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"title\": \"Test\", \"priority\": \"critical\"}" }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 422', () => pm.response.to.have.status(422));"
+              ]
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {
+          "name": "Task Summary",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tasks/count/summary"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.test('Response is object', () => {",
+                "  pm.expect(pm.response.json()).to.be.an('object');",
+                "});"
+              ]
+            }
+          }]
+        }
+      ]
+    }
+  ]
+}

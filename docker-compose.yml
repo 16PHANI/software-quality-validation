@@ -1,0 +1,44 @@
+version: "3.9"
+
+services:
+  api:
+    build: .
+    container_name: task-manager-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - DATABASE_URL=sqlite:///./data/tasks.db
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: task-manager-tests
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      - BASE_URL=http://api:8000
+      - DATABASE_URL=sqlite:///./test.db
+    volumes:
+      - ./tests:/app/tests
+      - ./reports:/app/reports
+      - ./requirements-test.txt:/app/requirements-test.txt
+    command: >
+      sh -c "pip install -r requirements-test.txt -q &&
+             pytest tests/test_functional.py tests/test_regression.py
+                    tests/test_nonfunctional.py tests/test_contract.py
+                    -v --tb=short
+                    --junitxml=reports/junit.xml
+                    --cov=app --cov-report=html:reports/coverage"
+    profiles:
+      - testing
